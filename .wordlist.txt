@@ -1,11 +1,19 @@
 Azurite
 CloudNativePG
 Gi
+Grafana
 IfNotPresent
 MinIO
+Observability
 PITR
 TODO
 TLS
+PgbackrestBackupTooOld
+PgbackrestCatalogUnreadable
+PgbackrestMetricsStale
+PgbackrestNoBackup
+RPC
+TTL
 WAL
 WALs
 api
@@ -22,6 +30,7 @@ cnpg
 codebase
 csi
 customresourcedefinition
+expr
 externalClusters
 gcs
 gf
@@ -53,6 +62,7 @@ selfsigned
 serverName
 serviceaccount
 storageClass
+subresource
 tfddg
 tgz
 xvzf

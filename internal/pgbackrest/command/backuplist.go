@@ -78,7 +78,10 @@ func executeQueryCommand(
 
 	var stdoutBuffer bytes.Buffer
 	var stderrBuffer bytes.Buffer
-	cmd := exec.Command("pgbackrest", options...) // #nosec G204
+	// CommandContext, not Command: callers such as the metrics collector impose a
+	// deadline on the catalog read, and that deadline has to actually kill the
+	// child process rather than merely abandon it.
+	cmd := exec.CommandContext(ctx, "pgbackrest", options...) // #nosec G204
 	cmd.Env = env
 	cmd.Stdout = &stdoutBuffer
 	cmd.Stderr = &stderrBuffer

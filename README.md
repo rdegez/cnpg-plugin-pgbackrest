@@ -17,6 +17,7 @@ plugin for [CloudNativePG](https://cloudnative-pg.io/).
   - [Backup](#backup)
   - [Restore](#restore)
   - [Replica clusters](#replica-clusters)
+- [Observability](docs/observability.md)
 
 ## Features
 
@@ -32,6 +33,9 @@ The features provided by this plugin are:
 - Point-in-Time Recovery (PITR)
 - Replica Clusters
 - Client-side encryption of both backups and WAL archives
+- Prometheus metrics for the backup recovery window, exposed through the
+  instance manager's existing metrics endpoint (see
+  [Observability](docs/observability.md))
 
 > [!WARNING]
 > While all data necessary to use various restore modes in pgbackrest is properly stored

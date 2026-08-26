@@ -56,9 +56,7 @@ func (c *CNPGI) Start(ctx context.Context) error {
 			InstanceName: c.InstanceName,
 			PGDataPath:   c.PGDataPath,
 		})
-		metrics.RegisterMetricsServer(server, MetricsServiceImplementation{
-			Client: c.Client,
-		})
+		metrics.RegisterMetricsServer(server, NewMetricsServiceImplementation(ctx, c.Client))
 		common.AddHealthCheck(server)
 		return nil
 	}
