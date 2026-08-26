@@ -48,39 +48,78 @@ additionally surface in the in-core
 counter only if the plugin returns an error, which this plugin intentionally
 does not do.
 
+### Labels and aggregation
+
+The plugin declares no labels, and the CloudNativePG exporter adds none of its
+own, so these series only carry the labels your Prometheus attaches at scrape
+time. With the PodMonitor that CloudNativePG generates, that means the standard
+set — `namespace`, `pod`, `container`, `endpoint`, `job`, `instance` — and
+**no `cluster` label**: the generated PodMonitor sets neither `podTargetLabels`
+nor any relabel configuration. The PodMonitor is named after the cluster, so
+`job` is what identifies it. Check the exact value in your own Prometheus, and
+if you want a real `cluster` label, copy the `cnpg.io/cluster` pod label with
+`spec.monitoring.podMonitorRelabelConfigs`.
+
+Collection is **not** restricted to the primary: the instance manager exports
+these metrics on every pod, and every pod reads the same stanza. A three
+instance cluster therefore produces three identical series that differ only by
+`pod`. Always aggregate before comparing against a threshold, otherwise every
+alert fires once per instance:
+
+```promql
+max by (namespace, job) (cnpg_pgbackrest_last_available_backup_timestamp)
+```
+
+`max` rather than `avg` or `min` on purpose: right after a pod restarts its
+cache is cold, and a pod that has not collected yet contributes nothing useful.
+
 ### Example alerting rules
 
 ```yaml
 groups:
   - name: pgbackrest
     rules:
-      # No successful backup in the last 24 hours.
+      # No successful backup in the last 24 hours, on a cluster that has
+      # already produced at least one backup.
       - alert: PgbackrestBackupTooOld
         expr: |
-          cnpg_pgbackrest_last_available_backup_timestamp > 0
-            and
-          time() - cnpg_pgbackrest_last_available_backup_timestamp > 86400
+          (
+            max by (namespace, job) (cnpg_pgbackrest_last_available_backup_timestamp) > 0
+          )
+          and
+          (
+            time() - max by (namespace, job) (cnpg_pgbackrest_last_available_backup_timestamp) > 86400
+          )
         for: 30m
 
-      # A cluster with WAL archiving configured that never produced a backup.
+      # A cluster that never produced a backup at all.
       - alert: PgbackrestNoBackup
-        expr: cnpg_pgbackrest_last_available_backup_timestamp == 0
+        expr: max by (namespace, job) (cnpg_pgbackrest_last_available_backup_timestamp) == 0
         for: 6h
 
       # The plugin cannot read the backup catalog: credentials, network or
-      # repository problem. Backup state is unknown, which is not the same as bad.
+      # repository problem. The state of the backups is unknown, which is not
+      # the same as bad.
       - alert: PgbackrestCatalogUnreadable
-        expr: cnpg_pgbackrest_collection_error == 1
+        expr: max by (namespace, job) (cnpg_pgbackrest_collection_error) == 1
         for: 30m
 
-      # Values are stale even though collection is not reporting an error.
+      # Values are stale even though collection reports no error.
       - alert: PgbackrestMetricsStale
-        expr: time() - cnpg_pgbackrest_last_collection_timestamp > 3600
+        expr: |
+          time() - max by (namespace, job) (cnpg_pgbackrest_last_collection_timestamp) > 3600
         for: 15m
 ```
 
+Two things make these rules behave correctly rather than merely look correct.
+
 The `> 0` guard on `PgbackrestBackupTooOld` keeps the "no backup at all" case in
-its own dedicated alert instead of having it fire as a 56-year-old backup.
+its own alert, instead of having it fire as a backup that is 56 years old.
+
+`PgbackrestCatalogUnreadable` is not optional. When a catalog read fails the
+plugin keeps serving the last known good timestamps, so the two alerts above go
+quiet while you have in fact stopped knowing anything about your backups. That
+alert is what turns a silent blind spot into a visible one.
 
 ## Collection cost and caching
 

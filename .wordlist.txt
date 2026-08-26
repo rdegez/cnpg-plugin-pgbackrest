@@ -8,6 +8,7 @@ Observability
 PITR
 TODO
 TLS
+PodMonitor
 PgbackrestBackupTooOld
 PgbackrestCatalogUnreadable
 PgbackrestMetricsStale
